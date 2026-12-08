@@ -9,10 +9,28 @@ import type { PluginSummary } from "@/types/plugin";
 
 interface PresetPreview {
   exampleSlideHtml?: string;
+  aspectRatio?: unknown;
 }
 
 const FONTS_LINK =
   '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">';
+
+const ASPECT_CLASS: Record<string, string> = {
+  "1:1": "aspect-square",
+  "4:5": "aspect-[4/5]",
+  "9:16": "aspect-[9/16]",
+};
+
+function previewAspectClass(aspectRatio: unknown): string {
+  return (
+    (typeof aspectRatio === "string" && ASPECT_CLASS[aspectRatio]) ||
+    "aspect-[4/5]"
+  );
+}
+
+function hasStylePreset(p: PluginSummary): boolean {
+  return p.capabilities.includes("style-preset");
+}
 
 function wrapPreview(html: string): string {
   return `<!doctype html><html><head><meta charset="utf-8">${FONTS_LINK}<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;}</style></head><body>${html}</body></html>`;
@@ -26,17 +44,21 @@ export function PluginsPanel() {
   const [presets, setPresets] = useState<Record<string, PresetPreview>>({});
   const [appliedId, setAppliedId] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/plugins");
-      if (!res.ok) return;
+      if (!res.ok) {
+        setLoadError(true);
+        return;
+      }
       const data: { plugins: PluginSummary[]; warnings: string[] } =
         await res.json();
       setPlugins(data.plugins);
       setWarnings(data.warnings ?? []);
     } catch {
-      // keep previous state on network errors
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -61,7 +83,7 @@ export function PluginsPanel() {
 
   useEffect(() => {
     for (const p of plugins) {
-      if (p.enabled && (p.kind === "design" || p.kind === "both") && !presets[p.id]) {
+      if (p.enabled && hasStylePreset(p) && !presets[p.id]) {
         fetchPreset(p.id);
       }
     }
@@ -82,9 +104,6 @@ export function PluginsPanel() {
           p.id === plugin.id ? { ...p, enabled: !p.enabled } : p
         )
       );
-      if (!plugin.enabled && (plugin.kind === "design" || plugin.kind === "both")) {
-        await fetchPreset(plugin.id);
-      }
     } catch {
       // network error — state unchanged
     } finally {
@@ -138,15 +157,26 @@ export function PluginsPanel() {
         </div>
       ))}
 
-      {plugins.length === 0 && (
+      {loadError && (
+        <div
+          className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+          role="alert"
+        >
+          Couldn&apos;t load plugins — check the server
+        </div>
+      )}
+
+      {!loadError && plugins.length === 0 && (
         <p className="text-xs text-muted-foreground px-1">
           No plugins installed.
         </p>
       )}
 
       {plugins.map((plugin) => {
-        const isDesign = plugin.kind === "design" || plugin.kind === "both";
-        const preview = plugin.enabled && isDesign ? presets[plugin.id] : undefined;
+        const preview =
+          plugin.enabled && hasStylePreset(plugin)
+            ? presets[plugin.id]
+            : undefined;
         const busy = busyId === plugin.id;
         return (
           <div
@@ -185,13 +215,13 @@ export function PluginsPanel() {
               </p>
             )}
 
-            {plugin.enabled && isDesign && preview?.exampleSlideHtml && (
+            {plugin.enabled && hasStylePreset(plugin) && preview?.exampleSlideHtml && (
               <div className="space-y-2">
                 <iframe
                   title={`${plugin.name} preview`}
                   sandbox=""
                   srcDoc={wrapPreview(preview.exampleSlideHtml)}
-                  className="w-full aspect-[4/5] rounded-md border border-border bg-background"
+                  className={`w-full ${previewAspectClass(preview.aspectRatio)} rounded-md border border-border bg-background`}
                 />
                 <button
                   type="button"

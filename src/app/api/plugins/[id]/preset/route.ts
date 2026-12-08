@@ -15,7 +15,7 @@ export async function GET(
   const plugins = await getEnabledPlugins();
   const plugin = plugins.find((p) => p.manifest.id === id);
   if (!plugin?.stylePreset) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json({ error: "Plugin not found" }, { status: 404 });
   }
   return NextResponse.json(plugin.stylePreset);
 }
