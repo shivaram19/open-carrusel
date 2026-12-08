@@ -29,6 +29,7 @@ for (const f of files.slice(-3)) {
     checked += 1;
     let obj;
     try { obj = JSON.parse(line); } catch (e) { check(false, `${f}: line parses`, e.message); continue; }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) { check(false, `${f}: line is an object`, typeof obj); continue; }
     for (const k of REQUIRED) {
       if (!(k in obj)) check(false, `${f}: trace has "${k}"`, `missing`);
     }
