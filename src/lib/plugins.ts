@@ -1,0 +1,149 @@
+// Portions Copyright (c) 2026 Enrique Rocha (@soyenriquerocha) - see LICENSE for original authors
+// SPDX-License-Identifier: MIT
+// id: er-00809c4b
+import { readdir, readFile, stat } from "fs/promises";
+import path from "path";
+import { readDataSafe, writeData } from "./data";
+import type {
+  LoadedPlugin,
+  PluginCapability,
+  PluginCommand,
+  PluginManifest,
+  PluginSummary,
+} from "@/types/plugin";
+
+const PLUGINS_DIR = path.resolve(process.cwd(), "plugins");
+const STATE_FILE = "plugins-state.json";
+
+const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+const SEMVER_RE = /^\d+\.\d+\.\d+$/;
+const KINDS = new Set(["design", "marketing", "both"]);
+const CAPABILITIES = new Set<PluginCapability>([
+  "system-prompt-fragment",
+  "slash-commands",
+  "style-preset",
+]);
+
+interface PluginState {
+  enabled: string[];
+}
+
+async function loadState(): Promise<PluginState> {
+  const s = await readDataSafe<PluginState>(STATE_FILE, { enabled: [] });
+  return { enabled: Array.isArray(s.enabled) ? s.enabled : [] };
+}
+
+async function saveState(state: PluginState): Promise<void> {
+  await writeData(STATE_FILE, state);
+}
+
+function validateManifest(raw: unknown, dirName: string): string[] {
+  const errors: string[] = [];
+  const m = raw as Partial<PluginManifest>;
+  if (!m || typeof m !== "object") return ["manifest is not an object"];
+  if (typeof m.id !== "string" || !ID_RE.test(m.id)) errors.push("invalid id");
+  if (m.id !== dirName) errors.push(`id must equal directory name (${dirName})`);
+  if (typeof m.version !== "string" || !SEMVER_RE.test(m.version)) errors.push("version must be semver");
+  if (typeof m.name !== "string" || !m.name.trim()) errors.push("name required");
+  if (!KINDS.has(m.kind as string)) errors.push("invalid kind");
+  if (!Array.isArray(m.capabilities) || m.capabilities.length === 0) {
+    errors.push("capabilities must be non-empty");
+  } else {
+    for (const c of m.capabilities) if (!CAPABILITIES.has(c as PluginCapability)) errors.push(`capability not allowed: ${c}`);
+  }
+  if (!m.entry || typeof m.entry !== "object") {
+    errors.push("entry required");
+  } else {
+    if (m.capabilities?.includes("system-prompt-fragment") && typeof m.entry.promptFragment !== "string") errors.push("entry.promptFragment required");
+    if (m.capabilities?.includes("slash-commands") && typeof m.entry.commands !== "string") errors.push("entry.commands required");
+    if (m.capabilities?.includes("style-preset") && typeof m.entry.stylePreset !== "string") errors.push("entry.stylePreset required");
+  }
+  return errors;
+}
+
+async function fileExists(p: string): Promise<boolean> {
+  try { await stat(p); return true; } catch { return false; }
+}
+
+interface Discovered {
+  manifest: PluginManifest;
+  dir: string;
+}
+
+async function discover(): Promise<{ plugins: Discovered[]; warnings: string[] }> {
+  const plugins: Discovered[] = [];
+  const warnings: string[] = [];
+  let dirs: string[] = [];
+  try { dirs = await readdir(PLUGINS_DIR); } catch { return { plugins, warnings: ["plugins/ directory missing"] }; }
+  dirs.sort(); // deterministic merge order
+  for (const dir of dirs) {
+    const abs = path.join(PLUGINS_DIR, dir);
+    if (!(await stat(abs)).isDirectory()) continue;
+    const manifestPath = path.join(abs, "plugin.json");
+    if (!(await fileExists(manifestPath))) { warnings.push(`${dir}: no plugin.json`); continue; }
+    let raw: unknown;
+    try { raw = JSON.parse(await readFile(manifestPath, "utf-8")); }
+    catch (e) { warnings.push(`${dir}: invalid JSON (${(e as Error).message})`); continue; }
+    const errors = validateManifest(raw, dir);
+    if (errors.length > 0) { warnings.push(`${dir}: ${errors.join("; ")}`); continue; }
+    const manifest = raw as PluginManifest;
+    let invalidEntry = false;
+    for (const [cap, rel] of Object.entries(manifest.entry)) {
+      if (typeof rel === "string" && rel.includes("..")) { warnings.push(`${dir}: entry.${cap} must not contain ".."`);
+        invalidEntry = true;
+        continue;
+      }
+      if (typeof rel === "string" && !(await fileExists(path.join(abs, rel))))
+        warnings.push(`${dir}: entry.${cap} missing (${rel})`);
+    }
+    if (invalidEntry) continue;
+    plugins.push({ manifest, dir: abs });
+  }
+  return { plugins, warnings };
+}
+
+export async function listPluginSummaries(): Promise<{ plugins: PluginSummary[]; warnings: string[] }> {
+  const [{ plugins, warnings }, state] = await Promise.all([discover(), loadState()]);
+  return {
+    plugins: plugins.map(({ manifest }) => ({
+      id: manifest.id,
+      version: manifest.version,
+      name: manifest.name,
+      kind: manifest.kind,
+      capabilities: manifest.capabilities,
+      description: manifest.description,
+      enabled: state.enabled.includes(manifest.id),
+    })),
+    warnings,
+  };
+}
+
+export async function getEnabledPlugins(): Promise<LoadedPlugin[]> {
+  const [{ plugins }, state] = await Promise.all([discover(), loadState()]);
+  const loaded: LoadedPlugin[] = [];
+  for (const { manifest, dir } of plugins) {
+    if (!state.enabled.includes(manifest.id)) continue;
+    const lp: LoadedPlugin = { manifest };
+    if (manifest.entry.promptFragment) {
+      lp.promptFragment = await readFile(path.join(dir, manifest.entry.promptFragment), "utf-8");
+    }
+    if (manifest.entry.commands) {
+      lp.commands = JSON.parse(await readFile(path.join(dir, manifest.entry.commands), "utf-8")) as PluginCommand[];
+    }
+    if (manifest.entry.stylePreset) {
+      lp.stylePreset = JSON.parse(await readFile(path.join(dir, manifest.entry.stylePreset), "utf-8")) as Record<string, unknown>;
+    }
+    loaded.push(lp);
+  }
+  return loaded;
+}
+
+export async function setPluginEnabled(id: string, enabled: boolean): Promise<boolean> {
+  const { plugins } = await discover();
+  if (!plugins.some((p) => p.manifest.id === id)) return false;
+  const state = await loadState();
+  const set = new Set(state.enabled);
+  if (enabled) set.add(id); else set.delete(id);
+  await saveState({ enabled: [...set].sort() });
+  return true;
+}
