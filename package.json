@@ -18,7 +18,8 @@
     "start": "next start",
     "lint": "eslint",
     "doctor": "node scripts/doctor.mjs",
-    "verify:plugins": "node scripts/verify-plugins.mjs"
+    "verify:plugins": "node scripts/verify-plugins.mjs",
+    "verify:knowledge": "node scripts/verify-knowledge.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
