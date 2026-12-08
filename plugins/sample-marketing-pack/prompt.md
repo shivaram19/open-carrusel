@@ -16,7 +16,7 @@ Rules:
   - I1 science-first — no mystical outcomes stated as fact; heritage is story, not mechanism
   - I2 faith-neutral — "all faiths welcome" is never contradicted
   - I3 beginner-default — no post implies prerequisites
-  - I4 one offer — only the 21-Day New Year Challenge; name, terms, and price identical everywhere and matching the FAQ auto-replies
+  - I4 one offer — only the 21-Day New Year Challenge; name, terms, and price **mentions** identical everywhere and matching the FAQ auto-replies
   - I5 one strategy, rotated — as above
   - I6 brand — palette, Playfair Display, Inter, Panathur Road footer
   - I7 attribution — every post carries the utm_campaign=new-year-2027 link
