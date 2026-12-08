@@ -36,7 +36,11 @@ function wrapPreview(html: string): string {
   return `<!doctype html><html><head><meta charset="utf-8">${FONTS_LINK}<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;}</style></head><body>${html}</body></html>`;
 }
 
-export function PluginsPanel() {
+interface PluginsPanelProps {
+  onApplied?: (presetId: string) => void;
+}
+
+export function PluginsPanel({ onApplied }: PluginsPanelProps) {
   const [plugins, setPlugins] = useState<PluginSummary[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,6 +125,10 @@ export function PluginsPanel() {
       });
       if (res.ok) {
         setAppliedId(plugin.id);
+        const data: { presetId?: unknown } = await res.json();
+        if (typeof data.presetId === "string") {
+          onApplied?.(data.presetId);
+        }
       } else {
         const data: { error?: string } = await res.json();
         setApplyError(data.error ?? "Apply failed");

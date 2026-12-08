@@ -34,6 +34,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
   const [claudeAvailable, setClaudeAvailable] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [showFullscreen, setShowFullscreen] = useState(false);
@@ -244,7 +245,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
         {/* Plugins panel */}
         {pluginsOpen && (
           <div className="oc-fade w-72 border-r border-border shrink-0 bg-surface min-h-0">
-            <PluginsPanel />
+            <PluginsPanel onApplied={setActivePresetId} />
           </div>
         )}
 
@@ -254,6 +255,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
             <ChatPanel
               carouselId={id}
               claudeAvailable={claudeAvailable}
+              stylePresetId={activePresetId ?? undefined}
               referenceImages={carousel.referenceImages || []}
               onStreamStart={handleStreamStart}
               onStreamEnd={handleStreamEnd}

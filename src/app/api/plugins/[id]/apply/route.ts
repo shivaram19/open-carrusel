@@ -40,5 +40,5 @@ export async function POST(
     tags: Array.isArray(sp.tags) ? (sp.tags as string[]) : [],
   });
 
-  return NextResponse.json(preset, { status: 201 });
+  return NextResponse.json({ ok: true, presetId: preset.id, ...preset }, { status: 201 });
 }

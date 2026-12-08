@@ -18,6 +18,7 @@ interface Message {
 
 interface ChatPanelProps {
   carouselId: string;
+  stylePresetId?: string;
   referenceImages?: ReferenceImage[];
   claudeAvailable: boolean;
   onStreamStart?: () => void;
@@ -27,6 +28,7 @@ interface ChatPanelProps {
 
 export function ChatPanel({
   carouselId,
+  stylePresetId,
   claudeAvailable,
   referenceImages = [],
   onStreamStart,
@@ -114,6 +116,7 @@ export function ChatPanel({
             message,
             sessionId,
             carouselId,
+            stylePresetId,
           }),
           signal: abortRef.current.signal,
         });
@@ -228,7 +231,7 @@ export function ChatPanel({
         onStreamEnd?.();
       }
     },
-    [isStreaming, sessionId, carouselId, onStreamStart, onStreamEnd, persistMessages]
+    [isStreaming, sessionId, carouselId, stylePresetId, onStreamStart, onStreamEnd, persistMessages]
   );
 
   if (!claudeAvailable) {
