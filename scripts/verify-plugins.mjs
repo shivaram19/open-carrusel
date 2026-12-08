@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+// Portions Copyright (c) 2026 Enrique Rocha (@soyenriquerocha) - see LICENSE for original authors
 // SPDX-License-Identifier: MIT
+// id: er-00809c4b
 // Verifies the plugin registry: manifest schema, capability allowlist,
 // entry-file existence, enabled-state references, merge determinism.
 // Exit 0 = pass, 1 = fail.
@@ -36,6 +38,9 @@ function validateManifest(raw, dirName) {
   else raw.capabilities.forEach((c) => { if (!CAPABILITIES.has(c)) errors.push(`capability "${c}" not in allowlist`); });
   if (!raw.entry || typeof raw.entry !== "object") errors.push("entry object required");
   else {
+    for (const [cap, rel] of Object.entries(raw.entry)) {
+      if (typeof rel === "string" && rel.includes("..")) errors.push(`entry.${cap} must not contain ".."`);
+    }
     if (raw.capabilities?.includes("system-prompt-fragment") && typeof raw.entry.promptFragment !== "string") errors.push("entry.promptFragment required for system-prompt-fragment");
     if (raw.capabilities?.includes("slash-commands") && typeof raw.entry.commands !== "string") errors.push("entry.commands required for slash-commands");
     if (raw.capabilities?.includes("style-preset") && typeof raw.entry.stylePreset !== "string") errors.push("entry.stylePreset required for style-preset");
@@ -44,8 +49,12 @@ function validateManifest(raw, dirName) {
 }
 
 function loadState() {
-  if (!existsSync(STATE_FILE)) return { enabled: [] };
-  return JSON.parse(readFileSync(STATE_FILE, "utf-8"));
+  if (!existsSync(STATE_FILE)) return { state: { enabled: [] }, error: null };
+  try {
+    return { state: JSON.parse(readFileSync(STATE_FILE, "utf-8")), error: null };
+  } catch (e) {
+    return { state: null, error: e.message };
+  }
 }
 
 function discover() {
@@ -81,10 +90,16 @@ console.log("");
 check(a.plugins.length > 0, "at least one valid plugin", `${a.plugins.length} found`);
 for (const w of a.warnings) check(false, "warning-free", w);
 check(JSON.stringify(a.plugins) === JSON.stringify(b.plugins), "merge determinism", "two discoveries deep-equal");
-check(JSON.stringify(stateA) === JSON.stringify(stateB), "state read determinism");
+
+check(stateA.error === null, "state file readable", stateA.error ? `state file unreadable: ${stateA.error}` : "ok");
+check(stateB.error === null, "state file readable (run 2)", stateB.error ? `state file unreadable: ${stateB.error}` : "ok");
+const stateReadable = stateA.error === null && stateB.error === null;
+check(!stateReadable || JSON.stringify(stateA.state) === JSON.stringify(stateB.state), "state read determinism");
 
 const ids = new Set(a.plugins.map((p) => p.id));
-const enabled = Array.isArray(stateA.enabled) ? stateA.enabled : [];
+const enabledIsArray = stateReadable && Array.isArray(stateA.state?.enabled);
+check(enabledIsArray, "state.enabled is an array", enabledIsArray ? `${stateA.state.enabled.length} enabled` : "state.enabled missing or not an array");
+const enabled = enabledIsArray ? stateA.state.enabled : [];
 const dangling = enabled.filter((id) => !ids.has(id));
 check(dangling.length === 0, "enabled state references existing plugins", dangling.length ? `dangling: ${dangling.join(", ")}` : `${enabled.length} enabled`);
 

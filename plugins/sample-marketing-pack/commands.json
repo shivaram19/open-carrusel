@@ -1,12 +1,12 @@
 [
   {
     "name": "rotate",
-    "description": "Pick the rotation strategy (R1-R7) that fits a topic and plan the arc",
-    "prompt": "For this topic, choose the single best-fitting rotation strategy R1-R7 from your Adinath marketing rules. State which one and why in one sentence, then plan the slide arc accordingly."
+    "description": "Choose exactly one documented campaign strategy (R1-R6) that fits the topic",
+    "prompt": "From your Adinath marketing rules, choose the single best-fitting campaign strategy R1-R6 for this topic. Declare exactly one — a carousel that tries two does neither — state it as 'R# title' and why in one sentence, then plan the slide arc accordingly."
   },
   {
     "name": "voice-check",
-    "description": "Audit the current carousel against V9 voice rules",
-    "prompt": "Review every slide's copy against the V9 voice rules in your Adinath marketing rules. List each violation as: slide number — offending phrase — suggested rewrite."
+    "description": "Audit slides against V9 banned register, banned claims, and the I6 brand check",
+    "prompt": "Review every slide against your Adinath marketing rules and report: (1) any word from the V9 banned register (journey, wellness, transform/transformation, holistic, mindful/mindfulness, self-care, elevate, unlock, empower, rejuvenate, bliss, zen, vibes, best self), (2) any banned claim (miracle, guaranteed, cure, instantly, 'detox your', 'no effort'), (3) the I6 brand check — palette, Playfair Display / Inter typefaces, and the Panathur Road footer present. List each violation as: slide number — offending phrase — rule broken — suggested rewrite."
   }
 ]
