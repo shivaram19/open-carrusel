@@ -61,7 +61,13 @@ function discover() {
   if (!existsSync(PLUGINS_DIR)) return { plugins: [], warnings: ["plugins/ directory missing"] };
   const plugins = [];
   const warnings = [];
-  const dirs = readdirSync(PLUGINS_DIR).filter((d) => statSync(path.join(PLUGINS_DIR, d)).isDirectory()).sort();
+  const dirs = [];
+  for (const d of readdirSync(PLUGINS_DIR).sort()) {
+    let isDir = false;
+    try { isDir = statSync(path.join(PLUGINS_DIR, d)).isDirectory(); }
+    catch (e) { warnings.push(`${d}: unreadable (${e.message})`); continue; }
+    if (isDir) dirs.push(d);
+  }
   for (const dir of dirs) {
     const manifestPath = path.join(PLUGINS_DIR, dir, "plugin.json");
     if (!existsSync(manifestPath)) { warnings.push(`${dir}: no plugin.json`); continue; }
