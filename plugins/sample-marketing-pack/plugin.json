@@ -1,0 +1,9 @@
+{
+  "id": "sample-marketing-pack",
+  "version": "1.0.0",
+  "name": "Adinath Rotation & Voice",
+  "kind": "marketing",
+  "description": "Injects the R1-R7 rotation strategies and V9 voice rules into every chat session.",
+  "capabilities": ["system-prompt-fragment", "slash-commands"],
+  "entry": { "promptFragment": "prompt.md", "commands": "commands.json" }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "sample-design-pack",
+  "version": "1.0.0",
+  "name": "Adinath Calm Split",
+  "kind": "design",
+  "description": "Editorial split layout — serif hook left, warm panel right. Built on the Adinath palette.",
+  "capabilities": ["style-preset"],
+  "entry": { "stylePreset": "style-preset.json" }
+}
