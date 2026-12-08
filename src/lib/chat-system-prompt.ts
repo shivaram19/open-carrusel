@@ -4,13 +4,15 @@
 import type { BrandConfig } from "@/types/brand";
 import type { Carousel } from "@/types/carousel";
 import type { StylePreset } from "@/types/style-preset";
+import type { KnowledgeChunk } from "@/types/knowledge";
 import { DIMENSIONS, MAX_SLIDES } from "@/types/carousel";
 
 export function buildSystemPrompt(
   brand: BrandConfig,
   carousel?: Carousel | null,
   stylePreset?: StylePreset | null,
-  pluginFragments: string[] = []
+  pluginFragments: string[] = [],
+  knowledgeChunks: KnowledgeChunk[] = []
 ): string {
   const brandSection = brand.name
     ? `## Brand identity
@@ -46,6 +48,14 @@ ${stylePreset.exampleSlideHtml ? `Example slide HTML for reference:\n\`\`\`html\
       ? `## Plugin guidance (enabled marketing packs — follow these rules)\n\n${pluginFragments.join("\n\n---\n\n")}`
       : "";
 
+  const knowledgeSection =
+    knowledgeChunks.length > 0
+      ? `## Knowledge base — Adinath brand rules (retrieved; follow these)
+${knowledgeChunks
+  .map((c) => `### ${c.title} (source: ${c.path})\n${c.excerpt}`)
+  .join("\n\n")}`
+      : "";
+
   const dimensions = carousel
     ? DIMENSIONS[carousel.aspectRatio]
     : DIMENSIONS["4:5"];
@@ -59,6 +69,8 @@ ${carouselSection}
 ${presetSection}
 
 ${pluginSection}
+
+${knowledgeSection}
 
 ## AUTONOMOUS MODE — How you work
 

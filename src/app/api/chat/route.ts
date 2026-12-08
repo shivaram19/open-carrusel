@@ -10,6 +10,7 @@ import { getBrand } from "@/lib/brand";
 import { getCarousel } from "@/lib/carousels";
 import { getPreset } from "@/lib/style-presets";
 import { getEnabledPlugins } from "@/lib/plugins";
+import { ensureFreshIndex, selectKnowledgeChunkPaths, getKnowledgeChunks } from "@/lib/knowledge";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid message" }, { status: 400 });
   }
 
-  // Build dynamic system prompt: brand + carousel + preset + enabled plugin fragments
+  // Build dynamic system prompt: brand + carousel + preset + enabled plugin fragments + knowledge chunks
   const brand = await getBrand();
   const carousel = carouselId ? await getCarousel(carouselId) : null;
   const stylePreset = stylePresetId ? await getPreset(stylePresetId) : null;
@@ -57,7 +58,14 @@ export async function POST(request: NextRequest) {
   const pluginFragments = enabledPlugins
     .map((p) => p.promptFragment)
     .filter((f): f is string => Boolean(f));
-  const systemPrompt = buildSystemPrompt(brand, carousel, stylePreset, pluginFragments);
+  const index = await ensureFreshIndex();
+  const selectedPaths = selectKnowledgeChunkPaths(index);
+  const { chunks: knowledgeChunks, missing: missingKnowledge } =
+    await getKnowledgeChunks(selectedPaths);
+  if (missingKnowledge.length > 0) {
+    console.warn("[chat] knowledge sources omitted (missing):", missingKnowledge);
+  }
+  const systemPrompt = buildSystemPrompt(brand, carousel, stylePreset, pluginFragments, knowledgeChunks);
 
   const claudePath = getClaudePath();
   const abortController = new AbortController();

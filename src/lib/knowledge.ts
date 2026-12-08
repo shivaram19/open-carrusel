@@ -4,6 +4,9 @@
 // deterministic retrieval into the chat system prompt. Plain fs, no deps.
 import { mkdir, readdir, readFile, stat, writeFile } from "fs/promises";
 import path from "path";
+import type { KnowledgeChunk } from "@/types/knowledge";
+
+export type { KnowledgeChunk };
 
 export interface KnowledgeIndexEntry {
   /** Repo-relative path, always forward slashes — e.g. "docs/voice.md" */
@@ -20,12 +23,6 @@ export interface KnowledgeIndexEntry {
 export interface KnowledgeIndex {
   generatedAt: string;
   entries: KnowledgeIndexEntry[];
-}
-
-export interface KnowledgeChunk {
-  path: string;
-  title: string;
-  excerpt: string;
 }
 
 const ROOT = path.resolve(process.cwd());
