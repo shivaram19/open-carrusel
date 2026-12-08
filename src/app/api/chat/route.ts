@@ -11,6 +11,7 @@ import { getCarousel } from "@/lib/carousels";
 import { getPreset } from "@/lib/style-presets";
 import { getEnabledPlugins } from "@/lib/plugins";
 import { ensureFreshIndex, selectKnowledgeChunkPaths, getKnowledgeChunks } from "@/lib/knowledge";
+import { appendTrace } from "@/lib/traces";
 import type { KnowledgeChunk } from "@/types/knowledge";
 
 export const runtime = "nodejs";
@@ -73,6 +74,16 @@ export async function POST(request: NextRequest) {
   }
   const systemPrompt = buildSystemPrompt(brand, carousel, stylePreset, pluginFragments, knowledgeChunks);
 
+  const startedAt = Date.now();
+  const knowledgePaths = knowledgeChunks.map((c) => c.path);
+  const pluginIds = enabledPlugins.map((p) => p.manifest.id);
+  const slideCountBefore = carousel?.slides.length ?? 0;
+  const runMeta = {
+    promptVersion: "builtin-default",
+    plugins: pluginIds,
+    knowledge: knowledgePaths,
+  };
+
   const claudePath = getClaudePath();
   const abortController = new AbortController();
 
@@ -106,6 +117,10 @@ export async function POST(request: NextRequest) {
   const stream = new ReadableStream({
     start(controller) {
       let childProcess: ReturnType<typeof spawn>;
+
+      controller.enqueue(
+        encoder.encode(`event: meta\ndata: ${JSON.stringify(runMeta)}\n\n`)
+      );
 
       const isWindowsShim =
         process.platform === "win32" && /\.(cmd|bat)$/i.test(claudePath);
@@ -206,7 +221,7 @@ export async function POST(request: NextRequest) {
         }
       });
 
-      childProcess.on("exit", (code) => {
+      childProcess.on("exit", async (code) => {
         clearTimeout(timeout);
         // process remaining buffer
         if (buffer.trim()) {
@@ -243,6 +258,19 @@ export async function POST(request: NextRequest) {
         }
 
         try {
+          void appendTrace({
+            ts: new Date().toISOString(),
+            promptVersion: "builtin-default",
+            plugins: pluginIds,
+            knowledge: knowledgePaths,
+            carouselId: carouselId ?? null,
+            slideCountBefore,
+            slideCountAfter: carouselId
+              ? (await getCarousel(carouselId).catch(() => null))?.slides.length ?? null
+              : null,
+            durationMs: Date.now() - startedAt,
+            sessionId: resolvedSessionId || null,
+          }).catch((e) => console.error("[chat] trace write failed", e));
           controller.enqueue(
             encoder.encode(
               `event: done\ndata: ${JSON.stringify({
