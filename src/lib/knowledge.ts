@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Knowledge index: governed brand docs from the parent repo, indexed for
 // deterministic retrieval into the chat system prompt. Plain fs, no deps.
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { mkdir, readdir, readFile, stat, writeFile } from "fs/promises";
+import path from "path";
 
 export interface KnowledgeIndexEntry {
   /** Repo-relative path, always forward slashes — e.g. "docs/voice.md" */
@@ -63,14 +63,14 @@ function slugOf(relPath: string): string {
 async function walkMarkdown(dir: string, relPrefix: string, out: string[]): Promise<void> {
   let names: string[];
   try {
-    names = await fs.readdir(dir);
+    names = await readdir(dir);
   } catch {
     return; // source dir absent (e.g. deployed fork) — skip, never fatal
   }
   for (const name of names.sort()) {
     const abs = path.join(dir, name);
     const rel = relPrefix + "/" + name;
-    const st = await fs.stat(abs).catch(() => null);
+    const st = await stat(abs).catch(() => null);
     if (!st) continue;
     if (st.isDirectory()) {
       if (name === "superpowers" || name.startsWith(".")) continue;
@@ -79,6 +79,17 @@ async function walkMarkdown(dir: string, relPrefix: string, out: string[]): Prom
       out.push(rel);
     }
   }
+}
+
+/** Sorted repo-relative paths of all markdown sources in ../docs and ../content. */
+export async function listMarkdownPaths(): Promise<string[]> {
+  const relPaths: string[] = [];
+  for (const dir of SOURCE_DIRS) {
+    const prefix = path.basename(dir) === "docs" ? "docs" : "content";
+    await walkMarkdown(dir, prefix, relPaths);
+  }
+  relPaths.sort();
+  return relPaths;
 }
 
 function extractTitle(content: string, relPath: string): string {
@@ -94,18 +105,13 @@ function extractHeadings(content: string): string[] {
 }
 
 export async function buildKnowledgeIndex(): Promise<KnowledgeIndex> {
-  const relPaths: string[] = [];
-  for (const dir of SOURCE_DIRS) {
-    const prefix = path.basename(dir) === "docs" ? "docs" : "content";
-    await walkMarkdown(dir, prefix, relPaths);
-  }
-  relPaths.sort();
+  const relPaths = await listMarkdownPaths();
 
   const entries: KnowledgeIndexEntry[] = [];
   for (const rel of relPaths) {
     const absPath = path.join(ROOT, "..", rel);
     try {
-      const [content, st] = await Promise.all([fs.readFile(absPath, "utf-8"), fs.stat(absPath)]);
+      const [content, st] = await Promise.all([readFile(absPath, "utf-8"), stat(absPath)]);
       entries.push({
         path: rel,
         absPath,
@@ -123,13 +129,13 @@ export async function buildKnowledgeIndex(): Promise<KnowledgeIndex> {
 }
 
 export async function writeKnowledgeIndex(index: KnowledgeIndex): Promise<void> {
-  await fs.mkdir(path.dirname(INDEX_FILE), { recursive: true });
-  await fs.writeFile(INDEX_FILE, JSON.stringify(index, null, 2));
+  await mkdir(path.dirname(INDEX_FILE), { recursive: true });
+  await writeFile(INDEX_FILE, JSON.stringify(index, null, 2));
 }
 
 export async function readKnowledgeIndex(): Promise<KnowledgeIndex | null> {
   try {
-    const raw = JSON.parse(await fs.readFile(INDEX_FILE, "utf-8"));
+    const raw = JSON.parse(await readFile(INDEX_FILE, "utf-8"));
     if (raw && Array.isArray(raw.entries)) return raw as KnowledgeIndex;
     return null;
   } catch {
@@ -157,7 +163,7 @@ export async function getKnowledgeChunks(
   for (const rel of [...paths].sort()) {
     const absPath = path.join(ROOT, "..", rel);
     try {
-      const content = await fs.readFile(absPath, "utf-8");
+      const content = await readFile(absPath, "utf-8");
       const title = extractTitle(content, rel);
       // Excerpt: strip heading lines, take first ~600 chars, end at paragraph boundary
       const body = content.split("\n").filter((l) => !l.startsWith("#")).join("\n").trim();
@@ -179,11 +185,21 @@ export async function ensureFreshIndex(): Promise<KnowledgeIndex> {
     let stale = false;
     for (const e of existing.entries) {
       try {
-        const st = await fs.stat(e.absPath);
+        const st = await stat(e.absPath);
         if (st.mtimeMs !== e.mtimeMs) { stale = true; break; }
       } catch { stale = true; break; }
     }
-    if (!stale) return existing;
+    if (!stale) {
+      // Additions were never stat'ed above — a new file in ../docs or
+      // ../content only shows up as a path-set difference. Compare sorted
+      // sets; any difference (addition or deletion) forces a rebuild.
+      const diskPaths = await listMarkdownPaths();
+      const indexPaths = existing.entries.map((e) => e.path).sort();
+      if (diskPaths.length === indexPaths.length
+          && diskPaths.every((p, i) => p === indexPaths[i])) {
+        return existing;
+      }
+    }
   }
   const index = await buildKnowledgeIndex();
   await writeKnowledgeIndex(index);
