@@ -71,6 +71,7 @@ export function ChatPanel({
   const handleClearChat = useCallback(() => {
     setMessages([]);
     setSessionId(null);
+    setRunMeta(null);
     localStorage.removeItem(`chat-messages-${carouselId}`);
     localStorage.removeItem(`chat-session-${carouselId}`);
   }, [carouselId]);
@@ -90,6 +91,7 @@ export function ChatPanel({
     async (message: string) => {
       if (isStreaming) return;
       setError(null);
+      setRunMeta(null);
       setIsStreaming(true);
       onStreamStart?.();
 
@@ -159,7 +161,8 @@ export function ChatPanel({
           buffer = lines.pop() ?? "";
 
           for (const line of lines) {
-            if (line.startsWith("event: meta")) { expectMeta = true; continue; }
+            if (line.startsWith("event: ") && !line.startsWith("event: meta")) { expectMeta = false; }
+            if (line.trim() === "event: meta") { expectMeta = true; continue; }
             if (expectMeta && line.startsWith("data: ")) {
               tryParseMeta(line);
               continue;
@@ -214,7 +217,7 @@ export function ChatPanel({
         // Parse any remaining buffer for the done event
         if (buffer.trim()) {
           for (const line of buffer.split("\n")) {
-            if (line.startsWith("event: meta")) { expectMeta = true; continue; }
+            if (line.trim() === "event: meta") { expectMeta = true; continue; }
             if (expectMeta && line.startsWith("data: ")) {
               tryParseMeta(line);
               continue;
