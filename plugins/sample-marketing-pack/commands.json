@@ -7,6 +7,6 @@
   {
     "name": "voice-check",
     "description": "Audit slides against V9 banned register, banned claims, and the I6 brand check",
-    "prompt": "Review every slide against your Adinath marketing rules and report: (1) any word from the V9 banned register (journey, wellness, transform/transformation, holistic, mindful/mindfulness, self-care, elevate, unlock, empower, rejuvenate, bliss, zen, vibes, best self), (2) any banned claim (miracle, guaranteed, cure, instantly, 'detox your', 'no effort'), (3) the I6 brand check — palette, Playfair Display / Inter typefaces, and the Panathur Road footer present. List each violation as: slide number — offending phrase — rule broken — suggested rewrite."
+    "prompt": "Review every slide against your Adinath marketing rules and report: (1) any word from the V9 banned register (journey, wellness, transform/transformation, holistic, mindful(ness), self-care, elevate, unlock, empower, rejuvenate, bliss, zen, vibes, best self), (2) any banned claim (miracle, guaranteed, cure, instantly, 'detox your', 'no effort'), (3) the I6 brand check — palette, Playfair Display / Inter typefaces, and the Panathur Road footer present. List each violation as: slide number — offending phrase — rule broken — suggested rewrite."
   }
 ]
