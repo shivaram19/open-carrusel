@@ -70,10 +70,16 @@ function discover() {
     catch (e) { warnings.push(`${dir}: plugin.json invalid JSON (${e.message})`); continue; }
     const errors = validateManifest(raw, dir);
     if (errors.length > 0) { warnings.push(`${dir}: ${errors.join("; ")}`); continue; }
+    let entryInvalid = false;
     for (const [cap, rel] of Object.entries(raw.entry)) {
-      if (typeof rel === "string" && !existsSync(path.join(PLUGINS_DIR, dir, rel)))
-        warnings.push(`${dir}: entry.${cap} file missing (${rel})`);
+      if (typeof rel !== "string") continue;
+      if (!existsSync(path.join(PLUGINS_DIR, dir, rel))) { warnings.push(`${dir}: entry.${cap} file missing (${rel})`); continue; }
+      if (rel.endsWith(".json")) {
+        try { JSON.parse(readFileSync(path.join(PLUGINS_DIR, dir, rel), "utf-8")); }
+        catch (e) { warnings.push(`${dir}: entry.${cap} invalid (${e.message})`); entryInvalid = true; break; }
+      }
     }
+    if (entryInvalid) continue;
     plugins.push(raw);
   }
   return { plugins, warnings };

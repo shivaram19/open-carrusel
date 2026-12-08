@@ -54,6 +54,9 @@ function validateManifest(raw: unknown, dirName: string): string[] {
   if (!m.entry || typeof m.entry !== "object") {
     errors.push("entry required");
   } else {
+    for (const [cap, rel] of Object.entries(m.entry)) {
+      if (typeof rel === "string" && rel.includes("..")) errors.push(`entry.${cap} must not contain ".."`);
+    }
     if (m.capabilities?.includes("system-prompt-fragment") && typeof m.entry.promptFragment !== "string") errors.push("entry.promptFragment required");
     if (m.capabilities?.includes("slash-commands") && typeof m.entry.commands !== "string") errors.push("entry.commands required");
     if (m.capabilities?.includes("style-preset") && typeof m.entry.stylePreset !== "string") errors.push("entry.stylePreset required");
@@ -68,6 +71,8 @@ async function fileExists(p: string): Promise<boolean> {
 interface Discovered {
   manifest: PluginManifest;
   dir: string;
+  commands?: PluginCommand[];
+  stylePreset?: Record<string, unknown>;
 }
 
 async function discover(): Promise<{ plugins: Discovered[]; warnings: string[] }> {
@@ -78,7 +83,10 @@ async function discover(): Promise<{ plugins: Discovered[]; warnings: string[] }
   dirs.sort(); // deterministic merge order
   for (const dir of dirs) {
     const abs = path.join(PLUGINS_DIR, dir);
-    if (!(await stat(abs)).isDirectory()) continue;
+    let isDir = false;
+    try { isDir = (await stat(abs)).isDirectory(); }
+    catch (e) { warnings.push(`${dir}: unreadable (${(e as Error).message})`); continue; }
+    if (!isDir) continue;
     const manifestPath = path.join(abs, "plugin.json");
     if (!(await fileExists(manifestPath))) { warnings.push(`${dir}: no plugin.json`); continue; }
     let raw: unknown;
@@ -87,17 +95,25 @@ async function discover(): Promise<{ plugins: Discovered[]; warnings: string[] }
     const errors = validateManifest(raw, dir);
     if (errors.length > 0) { warnings.push(`${dir}: ${errors.join("; ")}`); continue; }
     const manifest = raw as PluginManifest;
+    const parsed: { commands?: PluginCommand[]; stylePreset?: Record<string, unknown> } = {};
     let invalidEntry = false;
     for (const [cap, rel] of Object.entries(manifest.entry)) {
-      if (typeof rel === "string" && rel.includes("..")) { warnings.push(`${dir}: entry.${cap} must not contain ".."`);
-        invalidEntry = true;
-        continue;
+      if (typeof rel !== "string") continue;
+      if (!(await fileExists(path.join(abs, rel)))) { warnings.push(`${dir}: entry.${cap} missing (${rel})`); continue; }
+      if (rel.endsWith(".json")) {
+        try {
+          const data: unknown = JSON.parse(await readFile(path.join(abs, rel), "utf-8"));
+          if (cap === "commands") parsed.commands = data as PluginCommand[];
+          if (cap === "stylePreset") parsed.stylePreset = data as Record<string, unknown>;
+        } catch (e) {
+          warnings.push(`${dir}: entry.${cap} invalid (${(e as Error).message})`);
+          invalidEntry = true;
+          break;
+        }
       }
-      if (typeof rel === "string" && !(await fileExists(path.join(abs, rel))))
-        warnings.push(`${dir}: entry.${cap} missing (${rel})`);
     }
     if (invalidEntry) continue;
-    plugins.push({ manifest, dir: abs });
+    plugins.push({ manifest, dir: abs, ...parsed });
   }
   return { plugins, warnings };
 }
@@ -121,18 +137,18 @@ export async function listPluginSummaries(): Promise<{ plugins: PluginSummary[];
 export async function getEnabledPlugins(): Promise<LoadedPlugin[]> {
   const [{ plugins }, state] = await Promise.all([discover(), loadState()]);
   const loaded: LoadedPlugin[] = [];
-  for (const { manifest, dir } of plugins) {
+  for (const { manifest, dir, commands, stylePreset } of plugins) {
     if (!state.enabled.includes(manifest.id)) continue;
     const lp: LoadedPlugin = { manifest };
     if (manifest.entry.promptFragment) {
-      lp.promptFragment = await readFile(path.join(dir, manifest.entry.promptFragment), "utf-8");
+      try {
+        lp.promptFragment = await readFile(path.join(dir, manifest.entry.promptFragment), "utf-8");
+      } catch {
+        continue; // vanished between discovery and load — skip rather than 500
+      }
     }
-    if (manifest.entry.commands) {
-      lp.commands = JSON.parse(await readFile(path.join(dir, manifest.entry.commands), "utf-8")) as PluginCommand[];
-    }
-    if (manifest.entry.stylePreset) {
-      lp.stylePreset = JSON.parse(await readFile(path.join(dir, manifest.entry.stylePreset), "utf-8")) as Record<string, unknown>;
-    }
+    lp.commands = commands;
+    lp.stylePreset = stylePreset;
     loaded.push(lp);
   }
   return loaded;
