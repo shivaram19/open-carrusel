@@ -7,6 +7,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { ChatMessage } from "./ChatMessage";
 import { ChatInput } from "./ChatInput";
 import { ReferenceImages } from "./ReferenceImages";
+import { KnowledgeContextRail, type RunMeta } from "./KnowledgeContextRail";
 import { AlertCircle, Plug } from "lucide-react";
 import type { ReferenceImage } from "@/types/carousel";
 
@@ -39,6 +40,7 @@ export function ChatPanel({
   const [isStreaming, setIsStreaming] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [runMeta, setRunMeta] = useState<RunMeta | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -134,6 +136,19 @@ export function ChatPanel({
         const decoder = new TextDecoder();
         let accumulated = "";
         let buffer = "";
+        let expectMeta = false;
+
+        const tryParseMeta = (line: string) => {
+          expectMeta = false;
+          try {
+            const m = JSON.parse(line.slice(6));
+            if (Array.isArray(m.knowledge) && Array.isArray(m.plugins) && typeof m.promptVersion === "string") {
+              setRunMeta(m);
+            }
+          } catch {
+            // skip unparseable meta
+          }
+        };
 
         while (true) {
           const { done, value } = await reader.read();
@@ -144,6 +159,11 @@ export function ChatPanel({
           buffer = lines.pop() ?? "";
 
           for (const line of lines) {
+            if (line.startsWith("event: meta")) { expectMeta = true; continue; }
+            if (expectMeta && line.startsWith("data: ")) {
+              tryParseMeta(line);
+              continue;
+            }
             if (line.startsWith("data: ")) {
               try {
                 const data = JSON.parse(line.slice(6));
@@ -194,6 +214,11 @@ export function ChatPanel({
         // Parse any remaining buffer for the done event
         if (buffer.trim()) {
           for (const line of buffer.split("\n")) {
+            if (line.startsWith("event: meta")) { expectMeta = true; continue; }
+            if (expectMeta && line.startsWith("data: ")) {
+              tryParseMeta(line);
+              continue;
+            }
             if (line.startsWith("data: ")) {
               try {
                 const data = JSON.parse(line.slice(6));
@@ -231,7 +256,7 @@ export function ChatPanel({
         onStreamEnd?.();
       }
     },
-    [isStreaming, sessionId, carouselId, stylePresetId, onStreamStart, onStreamEnd, persistMessages]
+    [isStreaming, sessionId, carouselId, stylePresetId, onStreamStart, onStreamEnd, persistMessages, setRunMeta]
   );
 
   if (!claudeAvailable) {
@@ -272,6 +297,8 @@ export function ChatPanel({
           </button>
         )}
       </div>
+
+      <KnowledgeContextRail meta={runMeta} />
 
       <ReferenceImages
         carouselId={carouselId}
