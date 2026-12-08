@@ -11,6 +11,7 @@ import { TopBar } from "@/components/layout/TopBar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ChatPanel } from "@/components/chat/ChatPanel";
+import { PluginsPanel } from "@/components/plugins/PluginsPanel";
 import { CarouselPreview } from "@/components/editor/CarouselPreview";
 import { SlideFilmstrip } from "@/components/editor/SlideFilmstrip";
 import { AspectRatioSelector } from "@/components/editor/AspectRatioSelector";
@@ -32,6 +33,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
   const [activeSlide, setActiveSlide] = useState(0);
   const [claudeAvailable, setClaudeAvailable] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [showFullscreen, setShowFullscreen] = useState(false);
@@ -239,6 +241,13 @@ export default function CarouselEditorPage({ params }: PageProps) {
 
       {/* Main editor area */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* Plugins panel */}
+        {pluginsOpen && (
+          <div className="oc-fade w-72 border-r border-border shrink-0 bg-surface min-h-0">
+            <PluginsPanel />
+          </div>
+        )}
+
         {/* Chat panel */}
         {chatOpen && (
           <div className="oc-fade w-80 border-r border-border shrink-0 flex flex-col bg-surface">
@@ -312,6 +321,16 @@ export default function CarouselEditorPage({ params }: PageProps) {
               className="text-xs text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-md border border-border hover:bg-muted"
             >
               {chatOpen ? "Hide Chat" : "Show Chat"}
+            </button>
+            <button
+              onClick={() => setPluginsOpen(!pluginsOpen)}
+              className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${
+                pluginsOpen
+                  ? "border-accent text-accent bg-accent/10"
+                  : "text-muted-foreground hover:text-foreground border-border hover:bg-muted"
+              }`}
+            >
+              {pluginsOpen ? "Hide Plugins" : "Plugins"}
             </button>
             <ExportButton
               carouselId={carousel.id}

@@ -1,0 +1,37 @@
+// Portions Copyright (c) 2026 Enrique Rocha (@soyenriquerocha) - see LICENSE for original authors
+// SPDX-License-Identifier: MIT
+// id: er-00809c4b
+import { NextResponse } from "next/server";
+import { getEnabledPlugins } from "@/lib/plugins";
+import { createPreset } from "@/lib/style-presets";
+import { getBrand } from "@/lib/brand";
+import type { AspectRatio } from "@/types/carousel";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const plugins = await getEnabledPlugins();
+  const plugin = plugins.find((p) => p.manifest.id === id);
+  if (!plugin?.stylePreset) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  const sp = plugin.stylePreset;
+  const brand = await getBrand();
+  const preset = await createPreset({
+    name: (sp.name as string) ?? plugin.manifest.name,
+    description: (sp.description as string) ?? "",
+    brand,
+    designRules: (sp.designRules as string) ?? "",
+    exampleSlideHtml: (sp.exampleSlideHtml as string) ?? "",
+    aspectRatio: (sp.aspectRatio as AspectRatio) ?? "4:5",
+    tags: Array.isArray(sp.tags) ? (sp.tags as string[]) : [],
+  });
+
+  return NextResponse.json(preset, { status: 201 });
+}
