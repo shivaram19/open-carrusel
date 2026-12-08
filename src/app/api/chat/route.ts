@@ -11,6 +11,7 @@ import { getCarousel } from "@/lib/carousels";
 import { getPreset } from "@/lib/style-presets";
 import { getEnabledPlugins } from "@/lib/plugins";
 import { ensureFreshIndex, selectKnowledgeChunkPaths, getKnowledgeChunks } from "@/lib/knowledge";
+import type { KnowledgeChunk } from "@/types/knowledge";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,12 +59,17 @@ export async function POST(request: NextRequest) {
   const pluginFragments = enabledPlugins
     .map((p) => p.promptFragment)
     .filter((f): f is string => Boolean(f));
-  const index = await ensureFreshIndex();
-  const selectedPaths = selectKnowledgeChunkPaths(index);
-  const { chunks: knowledgeChunks, missing: missingKnowledge } =
-    await getKnowledgeChunks(selectedPaths);
-  if (missingKnowledge.length > 0) {
-    console.warn("[chat] knowledge sources omitted (missing):", missingKnowledge);
+  let knowledgeChunks: KnowledgeChunk[] = [];
+  try {
+    const index = await ensureFreshIndex();
+    const selectedPaths = selectKnowledgeChunkPaths(index);
+    const result = await getKnowledgeChunks(selectedPaths);
+    knowledgeChunks = result.chunks;
+    if (result.missing.length > 0) {
+      console.warn("[chat] knowledge sources omitted (missing):", result.missing);
+    }
+  } catch (err) {
+    console.error("[chat] knowledge index unavailable, proceeding without knowledge chunks", err);
   }
   const systemPrompt = buildSystemPrompt(brand, carousel, stylePreset, pluginFragments, knowledgeChunks);
 

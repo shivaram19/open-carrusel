@@ -52,7 +52,7 @@ ${stylePreset.exampleSlideHtml ? `Example slide HTML for reference:\n\`\`\`html\
     knowledgeChunks.length > 0
       ? `## Knowledge base — Adinath brand rules (retrieved; follow these)
 ${knowledgeChunks
-  .map((c) => `### ${c.title} (source: ${c.path})\n${c.excerpt}`)
+  .map((c) => `### ${c.title} (source: ${c.path})\n\`\`\`\n${c.excerpt}\n\`\`\``)
   .join("\n\n")}`
       : "";
 
