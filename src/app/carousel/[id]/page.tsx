@@ -35,6 +35,11 @@ export default function CarouselEditorPage({ params }: PageProps) {
   const [chatOpen, setChatOpen] = useState(true);
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [presetIdFor, setPresetIdFor] = useState(id);
+  if (presetIdFor !== id) {
+    setPresetIdFor(id);
+    setActivePresetId(null);
+  }
   const [isGenerating, setIsGenerating] = useState(false);
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [showFullscreen, setShowFullscreen] = useState(false);
