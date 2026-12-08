@@ -9,7 +9,8 @@ import { DIMENSIONS, MAX_SLIDES } from "@/types/carousel";
 export function buildSystemPrompt(
   brand: BrandConfig,
   carousel?: Carousel | null,
-  stylePreset?: StylePreset | null
+  stylePreset?: StylePreset | null,
+  pluginFragments: string[] = []
 ): string {
   const brandSection = brand.name
     ? `## Brand identity
@@ -40,6 +41,11 @@ ${stylePreset.designRules}
 ${stylePreset.exampleSlideHtml ? `Example slide HTML for reference:\n\`\`\`html\n${stylePreset.exampleSlideHtml.substring(0, 500)}\n\`\`\`` : ""}`
     : "";
 
+  const pluginSection =
+    pluginFragments.length > 0
+      ? `## Plugin guidance (enabled marketing packs — follow these rules)\n\n${pluginFragments.join("\n\n---\n\n")}`
+      : "";
+
   const dimensions = carousel
     ? DIMENSIONS[carousel.aspectRatio]
     : DIMENSIONS["4:5"];
@@ -51,6 +57,8 @@ ${brandSection}
 ${carouselSection}
 
 ${presetSection}
+
+${pluginSection}
 
 ## AUTONOMOUS MODE — How you work
 

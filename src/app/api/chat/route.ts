@@ -9,6 +9,7 @@ import { buildSystemPrompt } from "@/lib/chat-system-prompt";
 import { getBrand } from "@/lib/brand";
 import { getCarousel } from "@/lib/carousels";
 import { getPreset } from "@/lib/style-presets";
+import { getEnabledPlugins } from "@/lib/plugins";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,7 +53,11 @@ export async function POST(request: NextRequest) {
   const brand = await getBrand();
   const carousel = carouselId ? await getCarousel(carouselId) : null;
   const stylePreset = stylePresetId ? await getPreset(stylePresetId) : null;
-  const systemPrompt = buildSystemPrompt(brand, carousel, stylePreset);
+  const enabledPlugins = await getEnabledPlugins();
+  const pluginFragments = enabledPlugins
+    .map((p) => p.promptFragment)
+    .filter((f): f is string => Boolean(f));
+  const systemPrompt = buildSystemPrompt(brand, carousel, stylePreset, pluginFragments);
 
   const claudePath = getClaudePath();
   const abortController = new AbortController();
