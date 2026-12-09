@@ -17,6 +17,7 @@ import { SlideFilmstrip } from "@/components/editor/SlideFilmstrip";
 import { AspectRatioSelector } from "@/components/editor/AspectRatioSelector";
 import { ExportButton } from "@/components/editor/ExportButton";
 import { GatewayStateChip } from "@/components/editor/GatewayStateChip";
+import { PromptVersionBadge } from "@/components/prompts/PromptVersionBadge";
 import { GatewayRail, type GatewayView } from "@/components/editor/GatewayRail";
 import type { GatewayState } from "@/types/gateway";
 import { CaptionPanel } from "@/components/editor/CaptionPanel";
@@ -47,6 +48,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
     setActivePresetId(null);
   }
   const [isGenerating, setIsGenerating] = useState(false);
+  const [streamEndCount, setStreamEndCount] = useState(0);
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [showFullscreen, setShowFullscreen] = useState(false);
 
@@ -237,6 +239,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
 
   const handleStreamEnd = useCallback(() => {
     setIsGenerating(false);
+    setStreamEndCount((c) => c + 1);
     fetchCarousel();
   }, [fetchCarousel]);
 
@@ -416,6 +419,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
             >
               {pluginsOpen ? "Hide Plugins" : "Plugins"}
             </button>
+            <PromptVersionBadge nonce={streamEndCount} />
             <GatewayStateChip state={gateway?.state ?? "draft"} />
             <button
               onClick={() => setGatewayOpen(!gatewayOpen)}
