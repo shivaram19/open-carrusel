@@ -134,22 +134,47 @@ export async function listPluginSummaries(): Promise<{ plugins: PluginSummary[];
   };
 }
 
+async function loadPlugin({
+  manifest,
+  dir,
+  commands,
+  stylePreset,
+}: Discovered): Promise<LoadedPlugin | null> {
+  const lp: LoadedPlugin = { manifest };
+  if (manifest.entry.promptFragment) {
+    try {
+      lp.promptFragment = await readFile(path.join(dir, manifest.entry.promptFragment), "utf-8");
+    } catch {
+      return null; // vanished between discovery and load — skip rather than 500
+    }
+  }
+  lp.commands = commands;
+  lp.stylePreset = stylePreset;
+  return lp;
+}
+
+/**
+ * All plugins on disk as LoadedPlugin, WITHOUT the enabled-state filter.
+ * Used by trace replay, which reconstructs what WAS injected regardless of
+ * current toggle state. Same validation/discovery as getEnabledPlugins.
+ */
+export async function discoverAllPlugins(): Promise<LoadedPlugin[]> {
+  const { plugins } = await discover();
+  const loaded: LoadedPlugin[] = [];
+  for (const p of plugins) {
+    const lp = await loadPlugin(p);
+    if (lp) loaded.push(lp);
+  }
+  return loaded;
+}
+
 export async function getEnabledPlugins(): Promise<LoadedPlugin[]> {
   const [{ plugins }, state] = await Promise.all([discover(), loadState()]);
   const loaded: LoadedPlugin[] = [];
-  for (const { manifest, dir, commands, stylePreset } of plugins) {
-    if (!state.enabled.includes(manifest.id)) continue;
-    const lp: LoadedPlugin = { manifest };
-    if (manifest.entry.promptFragment) {
-      try {
-        lp.promptFragment = await readFile(path.join(dir, manifest.entry.promptFragment), "utf-8");
-      } catch {
-        continue; // vanished between discovery and load — skip rather than 500
-      }
-    }
-    lp.commands = commands;
-    lp.stylePreset = stylePreset;
-    loaded.push(lp);
+  for (const p of plugins) {
+    if (!state.enabled.includes(p.manifest.id)) continue;
+    const lp = await loadPlugin(p);
+    if (lp) loaded.push(lp);
   }
   return loaded;
 }
