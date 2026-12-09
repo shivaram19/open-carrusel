@@ -6,7 +6,7 @@
 import { useEffect, useState, useCallback, useRef, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Trash2, Grid3X3, Bookmark, Maximize2, ShieldCheck } from "lucide-react";
+import { Trash2, Grid3X3, Bookmark, Maximize2, ShieldCheck, Activity } from "lucide-react";
 import { TopBar } from "@/components/layout/TopBar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -438,6 +438,13 @@ export default function CarouselEditorPage({ params }: PageProps) {
               gatewayState={gateway?.state}
               onExported={loadGateway}
             />
+            <Link
+              href="/observatory"
+              className="text-xs px-3 py-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors inline-flex items-center gap-1.5"
+            >
+              <Activity className="h-3.5 w-3.5" />
+              Observatory
+            </Link>
           </div>
 
           {/* Carousel preview */}
