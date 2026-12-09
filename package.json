@@ -21,6 +21,7 @@
     "verify:plugins": "node scripts/verify-plugins.mjs",
     "verify:knowledge": "node scripts/verify-knowledge.mjs",
     "verify:traces": "node scripts/verify-traces.mjs",
+    "verify:gateway": "node scripts/verify-gateway.mjs",
     "build:knowledge": "node scripts/build-knowledge.mjs"
   },
   "dependencies": {

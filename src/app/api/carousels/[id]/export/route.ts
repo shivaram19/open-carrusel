@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import archiver from "archiver";
 import { getCarousel } from "@/lib/carousels";
 import { exportAllSlides } from "@/lib/export-slides";
+import { canExport, getGatewayEntry, markExported } from "@/lib/gateway";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,18 @@ export async function POST(
 
   if (carousel.slides.length === 0) {
     return NextResponse.json({ error: "No slides to export" }, { status: 400 });
+  }
+
+  const gateway = await getGatewayEntry(id);
+  if (!canExport(gateway.state)) {
+    return NextResponse.json(
+      {
+        error: `Carousel is "${gateway.state}" — export requires "approved"`,
+        currentState: gateway.state,
+        requiredState: "approved",
+      },
+      { status: 409 }
+    );
   }
 
   try {
@@ -60,6 +73,7 @@ export async function POST(
       }
     });
 
+    void markExported(id).catch((e) => console.error("[export] markExported failed", e));
     return new Response(new Uint8Array(zipBuffer), {
       headers: {
         "Content-Type": "application/zip",
