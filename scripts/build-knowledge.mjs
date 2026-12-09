@@ -4,28 +4,40 @@
 // Builds data/knowledge-index.json by calling ensureFreshIndex() from the
 // TypeScript lib. Compiles the lib with the repo's own tsc into a
 // node_modules/.cache scratch dir (gitignored via node_modules), requires
-// the output. No new npm dependencies.
+// the output. The tsconfig lives in the scratch dir and maps the "@/*"
+// path alias (baseUrl = src) — bare `tsc <file>` cannot resolve it.
+// No new npm dependencies.
 // Exit 0 = index built/fresh, 1 = compile or build failure.
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { rmSync } from "node:fs";
+import { rmSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(process.cwd());
 const LIB = path.join(ROOT, "src", "lib", "knowledge.ts");
+const SRC = path.join(ROOT, "src");
 const SCRATCH = path.join(ROOT, "node_modules", ".cache", "knowledge-build");
+const TSCONFIG = path.join(SCRATCH, "tsconfig.build.json");
 
 rmSync(SCRATCH, { recursive: true, force: true });
+mkdirSync(SCRATCH, { recursive: true });
+
+writeFileSync(TSCONFIG, JSON.stringify({
+  compilerOptions: {
+    module: "commonjs",
+    target: "es2022",
+    esModuleInterop: true,
+    skipLibCheck: true,
+    baseUrl: SRC,
+    paths: { "@/*": ["*"] },
+    rootDir: SRC,
+    outDir: SCRATCH,
+  },
+  files: [LIB],
+}));
 
 try {
-  execFileSync("npx", [
-    "tsc", LIB,
-    "--outDir", SCRATCH,
-    "--module", "commonjs",
-    "--target", "es2022",
-    "--esModuleInterop",
-    "--skipLibCheck",
-  ], { cwd: ROOT, stdio: "pipe" });
+  execFileSync("npx", ["tsc", "-p", TSCONFIG], { cwd: ROOT, stdio: "pipe" });
 } catch (e) {
   console.error("tsc compile failed:");
   console.error(e.stdout?.toString() ?? "");
@@ -34,7 +46,7 @@ try {
 }
 
 const require = createRequire(import.meta.url);
-const { ensureFreshIndex } = require(path.join(SCRATCH, "knowledge.js"));
+const { ensureFreshIndex } = require(path.join(SCRATCH, "lib", "knowledge.js"));
 
 ensureFreshIndex()
   .then((index) => {

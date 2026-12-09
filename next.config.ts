@@ -4,6 +4,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The parent repo has its own package-lock.json, so Turbopack misdetects
+  // the workspace root and nested [id] dynamic API routes 404 in dev.
+  // Pin the root to this app directory (see turbopack.md "Root directory").
+  turbopack: {
+    root: __dirname,
+  },
   serverExternalPackages: ["sharp", "archiver", "puppeteer"],
   async headers() {
     return [
