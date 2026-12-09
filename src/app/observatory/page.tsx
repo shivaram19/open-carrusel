@@ -20,7 +20,7 @@ type DoctorState =
   | { kind: "loading" }
   | { kind: "not-run" }
   | { kind: "report"; report: DoctorReport }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; previous?: DoctorReport };
 
 interface TraceFilterSelection {
   promptVersion?: string;
@@ -122,11 +122,13 @@ export default function ObservatoryPage() {
       if (isDoctorReport(data)) setDoctor({ kind: "report", report: data });
       else throw new Error("malformed doctor report");
     } catch (err) {
-      // keep last-known-good report; show the error alongside it
-      setDoctor({
+      // keep last-known-good report on transient failures; render it below
+      // the error so a blip never erases the last green state from view
+      setDoctor((prev) => ({
         kind: "error",
         message: err instanceof Error ? err.message : "doctor run failed",
-      });
+        previous: prev.kind === "report" ? prev.report : undefined,
+      }));
     } finally {
       setDoctorRunning(false);
     }
@@ -211,7 +213,16 @@ export default function ObservatoryPage() {
           </p>
         )}
         {doctor.kind === "error" && (
-          <p className="text-sm text-destructive">{doctor.message}</p>
+          <div className="space-y-2">
+            <p className="text-sm text-destructive">{doctor.message}</p>
+            {doctor.previous && (
+              <p className="text-xs text-muted-foreground">
+                last successful report: {new Date(doctor.previous.ts).toLocaleString()} ·{" "}
+                {doctor.previous.allOk ? "all green" : "failures"} ·{" "}
+                {doctor.previous.runs.length} scripts
+              </p>
+            )}
+          </div>
         )}
         {doctor.kind === "report" && (
           <div className="space-y-2">
@@ -262,7 +273,7 @@ export default function ObservatoryPage() {
             <>
               <p className="text-2xl font-semibold">{traces.facets.total}</p>
               <p className="text-xs text-muted-foreground">
-                {rowsToday} today ({today}) · {traces.rows.length} shown
+                {rowsToday} today · {traces.rows.length} shown (capped)
               </p>
             </>
           ) : (
