@@ -4,23 +4,31 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2, Check } from "lucide-react";
+import { Download, Loader2, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { canExport } from "@/lib/gateway-shared";
+import type { GatewayState } from "@/types/gateway";
 
 interface ExportButtonProps {
   carouselId: string;
   slideCount: number;
+  gatewayState?: GatewayState;
+  onExported?: () => void;
 }
 
-export function ExportButton({ carouselId, slideCount }: ExportButtonProps) {
+export function ExportButton({ carouselId, slideCount, gatewayState, onExported }: ExportButtonProps) {
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [done, setDone] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  const exportAllowed = gatewayState === undefined || canExport(gatewayState);
 
   const handleExport = async () => {
-    if (exporting || slideCount === 0) return;
+    if (exporting || slideCount === 0 || !exportAllowed) return;
     setExporting(true);
     setDone(false);
+    setDismissed(false);
     setProgress({ current: 0, total: slideCount });
 
     try {
@@ -29,6 +37,19 @@ export function ExportButton({ carouselId, slideCount }: ExportButtonProps) {
       });
 
       if (!response.ok) {
+        if (response.status === 409) {
+          const body = (await response.json().catch(() => null)) as {
+            error?: string;
+            currentState?: string;
+          } | null;
+          throw new Error(
+            body?.error
+              ? body.currentState
+                ? `${body.error} (current state: ${body.currentState})`
+                : body.error
+              : "Export blocked by approval gateway"
+          );
+        }
         throw new Error("Export failed");
       }
 
@@ -64,6 +85,7 @@ export function ExportButton({ carouselId, slideCount }: ExportButtonProps) {
                   a.download = `carousel-${carouselId}.zip`;
                   a.click();
                   setDone(true);
+                  onExported?.();
                 }
               } catch {
                 // skip
@@ -81,22 +103,28 @@ export function ExportButton({ carouselId, slideCount }: ExportButtonProps) {
         a.click();
         URL.revokeObjectURL(url);
         setDone(true);
+        onExported?.();
       }
     } catch (error) {
       console.error("Export error:", error);
     } finally {
       setExporting(false);
-      setTimeout(() => setDone(false), 3000);
     }
   };
 
   return (
-    <Button
-      onClick={handleExport}
-      disabled={exporting || slideCount === 0}
-      variant="accent"
-      size="sm"
-    >
+    <div className="flex items-center gap-2">
+      <Button
+        onClick={handleExport}
+        disabled={exporting || slideCount === 0 || !exportAllowed}
+        variant="accent"
+        size="sm"
+        title={
+          !exportAllowed
+            ? `Export requires "approved" state (currently "${gatewayState}")`
+            : undefined
+        }
+      >
       <span
         key={exporting ? "exporting" : done ? "done" : "idle"}
         className="oc-enter-pop inline-flex items-center gap-2"
@@ -120,6 +148,25 @@ export function ExportButton({ carouselId, slideCount }: ExportButtonProps) {
           </>
         )}
       </span>
-    </Button>
+      </Button>
+      {done && !dismissed && (
+        <div className="oc-enter-pop flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5">
+          <Check className="h-3.5 w-3.5 text-green-600" />
+          <div className="leading-tight">
+            <p className="text-[11px] font-medium">Export complete</p>
+            <p className="text-xs text-muted-foreground">
+              Next: hand-off to the content-scheduler workflow (Instagram publishing).
+            </p>
+          </div>
+          <button
+            onClick={() => setDismissed(true)}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+            aria-label="Dismiss"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

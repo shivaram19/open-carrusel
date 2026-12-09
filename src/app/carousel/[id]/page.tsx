@@ -6,7 +6,7 @@
 import { useEffect, useState, useCallback, useRef, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Trash2, Grid3X3, Bookmark, Maximize2 } from "lucide-react";
+import { Trash2, Grid3X3, Bookmark, Maximize2, ShieldCheck } from "lucide-react";
 import { TopBar } from "@/components/layout/TopBar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -16,6 +16,9 @@ import { CarouselPreview } from "@/components/editor/CarouselPreview";
 import { SlideFilmstrip } from "@/components/editor/SlideFilmstrip";
 import { AspectRatioSelector } from "@/components/editor/AspectRatioSelector";
 import { ExportButton } from "@/components/editor/ExportButton";
+import { GatewayStateChip } from "@/components/editor/GatewayStateChip";
+import { GatewayRail, type GatewayView } from "@/components/editor/GatewayRail";
+import type { GatewayState } from "@/types/gateway";
 import { CaptionPanel } from "@/components/editor/CaptionPanel";
 import { SafeZoneOverlay } from "@/components/editor/SafeZoneOverlay";
 import { FullscreenPreview } from "@/components/editor/FullscreenPreview";
@@ -34,6 +37,9 @@ export default function CarouselEditorPage({ params }: PageProps) {
   const [claudeAvailable, setClaudeAvailable] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [gatewayOpen, setGatewayOpen] = useState(false);
+  const [gateway, setGateway] = useState<GatewayView | null>(null);
+  const [pendingStaged, setPendingStaged] = useState(0);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [presetIdFor, setPresetIdFor] = useState(id);
   if (presetIdFor !== id) {
@@ -95,6 +101,77 @@ export default function CarouselEditorPage({ params }: PageProps) {
     };
     load();
   }, [fetchCarousel]);
+
+  const loadGateway = useCallback(async () => {
+    const r = await fetch(`/api/carousels/${id}/gateway`);
+    if (r.ok) setGateway(await r.json());
+  }, [id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/carousels/${id}/gateway`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: GatewayView | null) => {
+        if (data && !cancelled) setGateway(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    const loadPending = async () => {
+      try {
+        const r = await fetch("/api/staged-actions");
+        if (!r.ok) return;
+        const data = (await r.json()) as {
+          actions?: { carouselId?: string; status?: string }[];
+        };
+        setPendingStaged(
+          (data.actions ?? []).filter(
+            (a) => a.carouselId === id && a.status === "pending"
+          ).length
+        );
+      } catch {
+        // ignore
+      }
+    };
+    loadPending();
+  }, [id]);
+
+  const handleGatewayTransition = useCallback(
+    async (to: GatewayState, checks?: boolean[]) => {
+      const r = await fetch(`/api/carousels/${id}/gateway/transition`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to, ...(checks ? { checks } : {}) }),
+      });
+      if (r.status === 409) {
+        const body = (await r.json().catch(() => null)) as {
+          error?: string;
+          currentState?: string;
+        } | null;
+        alert(body?.error ?? `Illegal transition to "${to}"`);
+        await loadGateway();
+        return;
+      }
+      if (r.ok) await loadGateway();
+    },
+    [id, loadGateway]
+  );
+
+  const handleGatewayAddNote = useCallback(
+    async (slideId: string | null, text: string) => {
+      const r = await fetch(`/api/carousels/${id}/gateway/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slideId, text }),
+      });
+      if (r.ok) await loadGateway();
+    },
+    [id, loadGateway]
+  );
 
   // Poll for carousel updates while AI is generating slides
   useEffect(() => {
@@ -339,9 +416,23 @@ export default function CarouselEditorPage({ params }: PageProps) {
             >
               {pluginsOpen ? "Hide Plugins" : "Plugins"}
             </button>
+            <GatewayStateChip state={gateway?.state ?? "draft"} />
+            <button
+              onClick={() => setGatewayOpen(!gatewayOpen)}
+              className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border transition-colors ${
+                gatewayOpen
+                  ? "border-accent text-accent bg-accent/10"
+                  : "text-muted-foreground hover:text-foreground border-border hover:bg-muted"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {gatewayOpen ? "Hide Approval" : "Approval"}
+            </button>
             <ExportButton
               carouselId={carousel.id}
               slideCount={carousel.slides.length}
+              gatewayState={gateway?.state}
+              onExported={() => setTimeout(loadGateway, 500)}
             />
           </div>
 
@@ -360,6 +451,23 @@ export default function CarouselEditorPage({ params }: PageProps) {
             hashtags={carousel.hashtags}
           />
         </div>
+
+        {/* Approval gateway rail */}
+        {gatewayOpen && (
+          <GatewayRail
+            carouselId={carousel.id}
+            slides={carousel.slides}
+            entry={gateway ?? {
+              state: "draft",
+              checks: [false, false, false, false, false, false],
+              notes: [],
+              canExport: false,
+            }}
+            pendingStagedActions={pendingStaged}
+            onTransition={handleGatewayTransition}
+            onAddNote={handleGatewayAddNote}
+          />
+        )}
       </div>
 
       {/* Filmstrip */}
