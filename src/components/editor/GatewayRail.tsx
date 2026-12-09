@@ -36,7 +36,10 @@ export function GatewayRail({
 }: GatewayRailProps) {
   const [checks, setChecks] = useState<boolean[]>(entry.checks);
   const [prevEntryChecks, setPrevEntryChecks] = useState(entry.checks);
-  if (prevEntryChecks !== entry.checks) {
+  if (
+    prevEntryChecks.length !== entry.checks.length ||
+    prevEntryChecks.some((c, i) => c !== entry.checks[i])
+  ) {
     setPrevEntryChecks(entry.checks);
     setChecks(entry.checks);
   }

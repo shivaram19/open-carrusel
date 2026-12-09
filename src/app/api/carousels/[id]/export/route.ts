@@ -73,7 +73,12 @@ export async function POST(
       }
     });
 
-    void markExported(id).catch((e) => console.error("[export] markExported failed", e));
+    try {
+      await markExported(id);
+    } catch (e) {
+      // State-write failure must not eat a successful export; log replay catches drift.
+      console.error("[export] markExported failed", e);
+    }
     return new Response(new Uint8Array(zipBuffer), {
       headers: {
         "Content-Type": "application/zip",

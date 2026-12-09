@@ -4,7 +4,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2, Check, X } from "lucide-react";
+import { Download, Loader2, Check, X, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canExport } from "@/lib/gateway-shared";
 import type { GatewayState } from "@/types/gateway";
@@ -21,6 +21,7 @@ export function ExportButton({ carouselId, slideCount, gatewayState, onExported 
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [done, setDone] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const exportAllowed = gatewayState === undefined || canExport(gatewayState);
 
@@ -29,6 +30,7 @@ export function ExportButton({ carouselId, slideCount, gatewayState, onExported 
     setExporting(true);
     setDone(false);
     setDismissed(false);
+    setError(null);
     setProgress({ current: 0, total: slideCount });
 
     try {
@@ -42,15 +44,17 @@ export function ExportButton({ carouselId, slideCount, gatewayState, onExported 
             error?: string;
             currentState?: string;
           } | null;
-          throw new Error(
+          setError(
             body?.error
               ? body.currentState
                 ? `${body.error} (current state: ${body.currentState})`
                 : body.error
               : "Export blocked by approval gateway"
           );
+          return;
         }
-        throw new Error("Export failed");
+        setError("Export failed");
+        return;
       }
 
       // Check if it's SSE (progress) or direct blob (ZIP)
@@ -105,8 +109,9 @@ export function ExportButton({ carouselId, slideCount, gatewayState, onExported 
         setDone(true);
         onExported?.();
       }
-    } catch (error) {
-      console.error("Export error:", error);
+    } catch (err) {
+      console.error("Export error:", err);
+      setError(err instanceof Error ? err.message : "Export failed");
     } finally {
       setExporting(false);
     }
@@ -149,6 +154,19 @@ export function ExportButton({ carouselId, slideCount, gatewayState, onExported 
         )}
       </span>
       </Button>
+      {error && !dismissed && (
+        <div className="oc-enter-pop flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-destructive">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          <p className="text-[11px] font-medium leading-tight">{error}</p>
+          <button
+            onClick={() => setDismissed(true)}
+            className="text-destructive/70 hover:text-destructive transition-colors"
+            aria-label="Dismiss"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
       {done && !dismissed && (
         <div className="oc-enter-pop flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5">
           <Check className="h-3.5 w-3.5 text-green-600" />

@@ -432,7 +432,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
               carouselId={carousel.id}
               slideCount={carousel.slides.length}
               gatewayState={gateway?.state}
-              onExported={() => setTimeout(loadGateway, 500)}
+              onExported={loadGateway}
             />
           </div>
 
