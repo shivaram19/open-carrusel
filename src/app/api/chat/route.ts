@@ -11,6 +11,7 @@ import { ensureFreshIndex, selectKnowledgeChunkPaths, getKnowledgeChunks } from 
 import { appendTrace } from "@/lib/traces";
 import { getOpenAIKey, getAiModel, isAiAvailable } from "@/lib/ai-config";
 import { AI_TOOL_DEFINITIONS, executeTool } from "@/lib/ai-tools";
+import { getVersionByLabel } from "@/lib/prompts";
 import {
   newSessionId,
   loadSession,
@@ -22,7 +23,6 @@ import {
 } from "@/lib/chat-session";
 import type { KnowledgeChunk } from "@/types/knowledge";
 
-const PROMPT_VERSION = "builtin-default";
 const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
 const MAX_TOOL_ITERATIONS = 8;
 // Keep under maxDuration (300s) so the abort fires before any platform cap.
@@ -95,9 +95,21 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error("[chat] knowledge index unavailable, proceeding without knowledge chunks", err);
   }
-  const systemPrompt =
-    buildSystemPrompt(brand, carousel, stylePreset, pluginFragments, knowledgeChunks) +
-    TOOL_USAGE_SUFFIX;
+  const activeVersion = await getVersionByLabel("production");
+  if (!activeVersion) {
+    return NextResponse.json(
+      { error: "No production prompt version in store" },
+      { status: 503 }
+    );
+  }
+  const systemPrompt = buildSystemPrompt(
+    activeVersion.content,
+    brand,
+    carousel,
+    stylePreset,
+    pluginFragments,
+    knowledgeChunks
+  );
 
   const startedAt = Date.now();
   const knowledgePaths = knowledgeChunks.map((c) => c.path);
@@ -105,7 +117,7 @@ export async function POST(request: NextRequest) {
   const slideCountBefore = carousel.slides.length;
   const resolvedSessionId = sessionId ?? newSessionId();
   const runMeta = {
-    promptVersion: PROMPT_VERSION,
+    promptVersion: activeVersion.id,
     plugins: pluginIds,
     knowledge: knowledgePaths,
   };
@@ -121,7 +133,7 @@ export async function POST(request: NextRequest) {
         .length ?? null;
       await appendTrace({
         ts: new Date().toISOString(),
-        promptVersion: PROMPT_VERSION,
+        promptVersion: activeVersion.id,
         plugins: pluginIds,
         knowledge: knowledgePaths,
         carouselId,
@@ -306,7 +318,11 @@ async function callOpenAI(
       body: JSON.stringify({
         model: getAiModel(),
         stream: true,
-        temperature: 0.7,
+        // Brand gates (V9 terms, exactly-one CTA) fail on sampling variance at
+        // high temperature — instruction compliance beats novelty variance for
+        // a governed design engine; creative variety comes from the operator's
+        // prompts, not from re-rolling the dice.
+        temperature: 0.4,
         messages: [{ role: "system", content: systemPrompt }, ...history],
         tools: AI_TOOL_DEFINITIONS,
         tool_choice: "auto",
@@ -400,22 +416,3 @@ async function callOpenAI(
 
   return { text, toolCalls: [...toolCalls.values()] };
 }
-
-const TOOL_USAGE_SUFFIX = `
-
-## Tools available to you
-
-You edit the carousel through typed tools — never through free text alone:
-- get_carousel — inspect current slides and their ids before editing
-- add_slide — append a slide (provide full HTML with inline CSS, optional notes)
-- update_slide — replace HTML/notes of an existing slide by id
-- delete_slide — remove a slide by id
-- reorder_slides — pass every slide id in the desired order
-- set_carousel_meta — update name, Instagram caption, or hashtags
-
-Rules:
-1. When the operator asks to create or change slides, make the tool calls. Text alone changes nothing.
-2. Call get_carousel first if you don't know the slide ids.
-3. After editing, briefly summarize what changed in plain text for the operator.
-4. Slide HTML must be self-contained: all CSS inline or in a <style> block inside the HTML.
-5. Respect the carousel's aspect ratio and brand rules already given above.`;

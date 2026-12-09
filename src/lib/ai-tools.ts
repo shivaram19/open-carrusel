@@ -38,7 +38,7 @@ export const AI_TOOL_DEFINITIONS: AiToolDefinition[] = [
     type: "function",
     function: {
       name: "add_slide",
-      description: `Append a new slide to the carousel. HTML may include inline CSS. Maximum ${MAX_SLIDES} slides total; the tool reports failure at the cap.`,
+      description: `Append a new slide to the carousel. HTML may include inline CSS. Maximum ${MAX_SLIDES} slides total; the tool reports failure at the cap. If this slide will be the carousel's LAST slide, it must contain exactly one call-to-action (follow, save, share, comment, DM, or link in bio).`,
       parameters: {
         type: "object",
         properties: {

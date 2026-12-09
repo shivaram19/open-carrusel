@@ -23,6 +23,9 @@
     "verify:traces": "node scripts/verify-traces.mjs",
     "verify:gateway": "node scripts/verify-gateway.mjs",
     "verify:chat": "node scripts/verify-chat.mjs",
+    "verify:prompts": "node scripts/verify-prompts.mjs",
+    "eval:prompts": "node scripts/eval-prompts.mjs",
+    "promote:prompt": "node scripts/promote-prompt.mjs",
     "build:knowledge": "node scripts/build-knowledge.mjs"
   },
   "dependencies": {
