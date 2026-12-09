@@ -14,6 +14,10 @@ export interface TraceEntry {
   slideCountAfter: number | null;
   durationMs: number;
   sessionId: string | null;
+  /** Tool-loop iterations consumed this run (cost observation). */
+  iterations?: number;
+  /** True when the run ended in an error event. */
+  failed?: boolean;
 }
 
 const ROOT = path.resolve(process.cwd());

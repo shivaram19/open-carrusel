@@ -34,7 +34,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
   const [carousel, setCarousel] = useState<Carousel | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
-  const [claudeAvailable, setClaudeAvailable] = useState(true);
+  const [aiAvailable, setAiAvailable] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const [gatewayOpen, setGatewayOpen] = useState(false);
@@ -94,7 +94,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
       try {
         const res = await fetch("/api/chat/check");
         const data: { available?: boolean } = await res.json();
-        if (data.available === false) setClaudeAvailable(false);
+        if (data.available === false) setAiAvailable(false);
       } catch {
         // assume available
       }
@@ -336,7 +336,7 @@ export default function CarouselEditorPage({ params }: PageProps) {
           <div className="oc-fade w-80 border-r border-border shrink-0 flex flex-col bg-surface">
             <ChatPanel
               carouselId={id}
-              claudeAvailable={claudeAvailable}
+              aiAvailable={aiAvailable}
               stylePresetId={activePresetId ?? undefined}
               referenceImages={carousel.referenceImages || []}
               onStreamStart={handleStreamStart}

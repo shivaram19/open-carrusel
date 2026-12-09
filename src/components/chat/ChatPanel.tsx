@@ -21,7 +21,7 @@ interface ChatPanelProps {
   carouselId: string;
   stylePresetId?: string;
   referenceImages?: ReferenceImage[];
-  claudeAvailable: boolean;
+  aiAvailable: boolean;
   onStreamStart?: () => void;
   onStreamEnd?: () => void;
   chatInputRef?: React.RefObject<HTMLTextAreaElement | null>;
@@ -30,7 +30,7 @@ interface ChatPanelProps {
 export function ChatPanel({
   carouselId,
   stylePresetId,
-  claudeAvailable,
+  aiAvailable,
   referenceImages = [],
   onStreamStart,
   onStreamEnd,
@@ -170,7 +170,16 @@ export function ChatPanel({
             if (line.startsWith("data: ")) {
               try {
                 const data = JSON.parse(line.slice(6));
-                if (data.type === "token" && typeof data.text === "string") {
+                if (typeof data.sessionId === "string" && data.sessionId) {
+                  // done-event payload (checked first: it has no type field)
+                  setSessionId(data.sessionId);
+                  localStorage.setItem(
+                    `chat-session-${carouselId}`,
+                    data.sessionId
+                  );
+                } else if (typeof data.error === "string") {
+                  setError(data.error);
+                } else if (data.type === "token" && typeof data.text === "string") {
                   accumulated += data.text;
                   setMessages((prev) =>
                     prev.map((m) =>
@@ -194,22 +203,6 @@ export function ChatPanel({
               }
             } else if (line.startsWith("event: done")) {
               // Next line has the done data
-            } else if (
-              line.startsWith("data: ") &&
-              line.includes("sessionId")
-            ) {
-              try {
-                const data = JSON.parse(line.slice(6));
-                if (data.sessionId) {
-                  setSessionId(data.sessionId);
-                  localStorage.setItem(
-                    `chat-session-${carouselId}`,
-                    data.sessionId
-                  );
-                }
-              } catch {
-                // skip
-              }
             }
           }
         }
@@ -231,6 +224,8 @@ export function ChatPanel({
                     `chat-session-${carouselId}`,
                     data.sessionId
                   );
+                } else if (typeof data.error === "string") {
+                  setError(data.error);
                 }
               } catch {
                 // skip
@@ -262,21 +257,15 @@ export function ChatPanel({
     [isStreaming, sessionId, carouselId, stylePresetId, onStreamStart, onStreamEnd, persistMessages, setRunMeta]
   );
 
-  if (!claudeAvailable) {
+  if (!aiAvailable) {
     return (
       <div className="h-full flex flex-col items-center justify-center p-6 text-center">
         <Plug className="h-10 w-10 text-muted-foreground mb-3" />
-        <h3 className="font-semibold text-sm mb-1">Connect Claude CLI</h3>
+        <h3 className="font-semibold text-sm mb-1">Connect AI API key</h3>
         <p className="text-xs text-muted-foreground max-w-[200px]">
-          Install Claude CLI to enable AI-powered carousel creation.{" "}
-          <a
-            href="https://docs.anthropic.com/en/docs/claude-code"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-accent underline"
-          >
-            Install guide
-          </a>
+          Set <code className="text-accent">OPENAI_API_KEY</code> in{" "}
+          <code className="text-accent">.env.local</code> to enable AI-powered
+          carousel creation.
         </p>
       </div>
     );

@@ -14,7 +14,7 @@ export interface Slide {
 export interface ReferenceImage {
   id: string;
   url: string;       // e.g. "/uploads/abc.png"
-  absPath: string;    // absolute path for Claude to Read
+  absPath: string;    // absolute path on server (used by the export/renderer pipeline)
   name: string;       // original filename or description
   addedAt: string;
 }

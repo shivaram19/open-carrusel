@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // id: er-00809c4b
 import { NextResponse } from "next/server";
-import { isClaudeAvailable } from "@/lib/claude-path";
+import { isAiAvailable, getAiModel } from "@/lib/ai-config";
 
 export async function GET() {
-  return NextResponse.json({ available: isClaudeAvailable() });
+  return NextResponse.json({ available: isAiAvailable(), model: getAiModel() });
 }
