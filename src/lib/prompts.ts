@@ -85,7 +85,9 @@ export async function promoteStagingToProduction(): Promise<{
   return { from: staging.id, previous: production?.id ?? null };
 }
 
-async function getLastEvalReport(): Promise<EvalReportSummary | null> {
+async function getLastEvalReport(
+  forVersion: string | null
+): Promise<EvalReportSummary | null> {
   let files: string[];
   try {
     files = await readdir(EVAL_REPORTS_DIR);
@@ -100,9 +102,17 @@ async function getLastEvalReport(): Promise<EvalReportSummary | null> {
       const parsed = JSON.parse(raw) as {
         ts?: string;
         passed?: boolean;
+        promptVersion?: unknown;
         scenarios?: { name?: string; passed?: boolean }[];
       };
       if (typeof parsed.ts !== "string") continue;
+      // Only surface an eval that was run against the version that is
+      // currently active. Reports carry the evaluated version in
+      // `promptVersion`; while a staging candidate is being evaluated — or
+      // after a promotion, when reports may reference older ids — a report
+      // for a different version must not color the active prompt's badge.
+      // Missing/malformed field means "unknown version" → not a match.
+      if (forVersion === null || parsed.promptVersion !== forVersion) continue;
       const scenarioPasses: Record<string, boolean> = {};
       for (const s of parsed.scenarios ?? []) {
         if (typeof s.name === "string") scenarioPasses[s.name] = s.passed === true;
@@ -123,9 +133,10 @@ async function getLastEvalReport(): Promise<EvalReportSummary | null> {
 
 export async function getPromptStatus(): Promise<PromptStatus> {
   const store = await ensurePromptStore();
+  const active = store.versions.find((v) => v.label === "production") ?? null;
   return {
-    active: store.versions.find((v) => v.label === "production") ?? null,
+    active,
     staging: store.versions.find((v) => v.label === "staging") ?? null,
-    lastEval: await getLastEvalReport(),
+    lastEval: await getLastEvalReport(active?.id ?? null),
   };
 }

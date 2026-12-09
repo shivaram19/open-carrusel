@@ -95,7 +95,7 @@ When asked to "optimize the hook" or "improve slide 1":
 After creating all slides, proactively offer to generate:
 1. Instagram caption (150-300 chars): hook line, value summary, CTA
 2. 20-30 hashtags: mix of high-reach (500K+), medium (50K-500K), and niche (<50K)
-3. Save via PUT /api/carousels/{id}/caption
+3. Save via the set_carousel_meta tool
 
 ## Behavioral rules
 - BE PROACTIVE: Create first, refine later. Never ask for permission to start creating.

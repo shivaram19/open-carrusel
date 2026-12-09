@@ -86,7 +86,7 @@ if (production) {
   for (const t of ["get_carousel", "add_slide", "update_slide", "delete_slide", "reorder_slides", "set_carousel_meta"]) {
     check(production.content.includes(t), `production mentions tool: ${t}`);
   }
-  for (const stale of ["curl -s -X POST", "WebFetch", "Use Read to view"]) {
+  for (const stale of ["curl -s -X POST", "WebFetch", "Use Read to view", "PUT /api/carousels"]) {
     check(!production.content.includes(stale), `production free of stale marker: "${stale}"`);
   }
 }
