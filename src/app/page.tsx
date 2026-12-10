@@ -7,6 +7,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Layers, Calendar, SlidersHorizontal, Trash2, Copy } from "lucide-react";
 import { TopBar } from "@/components/layout/TopBar";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -240,6 +241,7 @@ export default function DashboardPage() {
           )}
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

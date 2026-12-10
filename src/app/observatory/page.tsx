@@ -8,6 +8,7 @@ import Link from "next/link";
 import { Activity, ArrowLeft, Loader2, Play, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import type { PromptStatus } from "@/types/prompts";
 import type {
   DoctorReport,
@@ -504,6 +505,8 @@ export default function ObservatoryPage() {
         static reconstruction of the prompt-version, plugin, and knowledge inputs — the
         carousel&apos;s live state at run time is not recorded.
       </p>
+
+      <SiteFooter />
     </div>
   );
 }
