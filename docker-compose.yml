@@ -1,0 +1,24 @@
+# Convenience wrapper — the build context is the PARENT repo (knowledge shelf
+# ships with the app), so run compose from open-carrusel/ and it climbs one
+# level for context. Requires OPENAI_API_KEY in the environment:
+#   OPENAI_API_KEY=sk-... docker compose up -d --build
+
+services:
+  studio:
+    build:
+      context: ..
+      dockerfile: open-carrusel/Dockerfile
+    image: adinath-studio:latest
+    ports:
+      - "3000:3000"
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY in the environment}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+    volumes:
+      - studio-data:/srv/open-carrusel/data
+      - studio-uploads:/srv/open-carrusel/public/uploads
+    restart: unless-stopped
+
+volumes:
+  studio-data:
+  studio-uploads:

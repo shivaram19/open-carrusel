@@ -3,6 +3,8 @@
 // Doctor route: GET returns the cached report (or { ran: false }); POST runs
 // the seven verify scripts sequentially, caches the report, returns it.
 import { execFile } from "child_process";
+import { existsSync } from "fs";
+import path from "path";
 import { promisify } from "util";
 import { NextResponse } from "next/server";
 import { readDoctorReport, writeDoctorReport } from "@/lib/observatory";
@@ -41,6 +43,15 @@ export async function GET() {
 }
 
 export async function POST() {
+  // Deployment honesty: the container image ships no dev tooling (verify
+  // scripts compile TS via the repo's local typescript). A doctor button that
+  // silently fails would be a lying dashboard — say so instead.
+  if (!existsSync(path.join(process.cwd(), "node_modules", "typescript"))) {
+    return NextResponse.json(
+      { error: "doctor runner is operator-side in this deployment — run npm run doctor on the operator machine" },
+      { status: 503 }
+    );
+  }
   try {
     const runs: DoctorRun[] = [];
     for (const script of SCRIPTS) {

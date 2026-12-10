@@ -4,6 +4,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Standalone output: one self-contained server.js for the Docker image
+  // (public/ and .next/static are copied in by the Dockerfile).
+  output: "standalone",
   // The parent repo has its own package-lock.json, so Turbopack misdetects
   // the workspace root and nested [id] dynamic API routes 404 in dev.
   // Pin the root to this app directory (see turbopack.md "Root directory").
